@@ -1,0 +1,1509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Honeypot Tycoon</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #07090a;
+    --panel: #0d1210;
+    --panel-2: #121815;
+    --line: #1f2a24;
+    --line-soft: #17201b;
+    --honey: #f2b53d;
+    --honey-bright: #ffd06a;
+    --honey-dim: #8a6620;
+    --green: #55e08a;
+    --green-dim: #2c6b45;
+    --red: #ff5d55;
+    --text: #d6e2d6;
+    --dim: #74907c;
+    --dimmer: #4a5c50;
+    --mono: 'JetBrains Mono', 'Courier New', monospace;
+    --display: 'Chakra Petch', var(--mono);
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  body {
+    background-image:
+      radial-gradient(ellipse 90% 60% at 50% -10%, rgba(242,181,61,0.05), transparent 60%),
+      linear-gradient(rgba(85,224,138,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(85,224,138,0.02) 1px, transparent 1px);
+    background-size: 100% 100%, 30px 30px, 30px 30px;
+  }
+  ::selection { background: var(--honey-dim); color: #fff; }
+
+  .scanline {
+    pointer-events: none;
+    position: fixed; inset: 0;
+    background:
+      repeating-linear-gradient(to bottom,
+        rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px,
+        transparent 1px, transparent 3px),
+      radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.42) 100%);
+    z-index: 999;
+  }
+
+  .wrap { max-width: 1220px; margin: 0 auto; padding: 16px 16px 56px; }
+
+  /* ---------- Header ---------- */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 12px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  header h1 {
+    font-family: var(--display);
+    font-size: 22px;
+    letter-spacing: 2px;
+    margin: 0;
+    font-weight: 700;
+    color: var(--honey);
+    text-shadow: 0 0 18px rgba(242,181,61,0.35);
+  }
+  header h1 .alt { color: var(--dim); font-weight: 400; letter-spacing: 3px; }
+  .head-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .rep-badge {
+    font-size: 11px;
+    color: var(--honey);
+    border: 1px solid var(--honey-dim);
+    background: rgba(242,181,61,0.06);
+    padding: 4px 10px;
+    border-radius: 2px;
+    white-space: nowrap;
+    letter-spacing: 0.5px;
+  }
+  .ghost-btn {
+    font-family: var(--mono);
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--dim);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: color .15s, border-color .15s;
+  }
+  .ghost-btn:hover { color: var(--text); border-color: var(--dim); }
+
+  /* ---------- Stat bar ---------- */
+  .statbar {
+    display: grid;
+    grid-template-columns: minmax(200px, 1.4fr) repeat(3, minmax(120px, 1fr));
+    gap: 14px;
+    padding: 4px 0 14px;
+    border-bottom: 1px dashed var(--line);
+    margin-bottom: 14px;
+  }
+  .stat .label { font-size: 10px; color: var(--dim); text-transform: uppercase; letter-spacing: 1.5px; }
+  .stat .value {
+    font-family: var(--display);
+    font-size: 26px;
+    color: var(--text);
+    font-weight: 700;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat.hero .value { font-size: 34px; color: var(--honey-bright); text-shadow: 0 0 22px rgba(242,181,61,0.3); }
+  .stat .value.green { color: var(--green); }
+  .stat .sub { font-size: 11px; color: var(--dim); }
+  @media (max-width: 720px) {
+    .statbar { grid-template-columns: 1fr 1fr; }
+    .stat.hero { grid-column: 1 / -1; }
+  }
+
+  /* ---------- Layout ---------- */
+  .grid {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 920px) { .grid { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  .panel-head {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--line);
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    color: var(--dim);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .panel-head .count { color: var(--honey); text-transform: none; letter-spacing: 0.3px; }
+
+  /* ---------- Network map ---------- */
+  .map-panel { position: relative; overflow: hidden; }
+  #netCanvas {
+    display: block;
+    width: 100%;
+    height: 380px;
+    cursor: crosshair;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  @media (max-width: 920px) { #netCanvas { height: 300px; } }
+  .map-hint {
+    position: absolute;
+    bottom: 10px; left: 0; right: 0;
+    text-align: center;
+    font-size: 11px;
+    color: var(--dimmer);
+    pointer-events: none;
+    letter-spacing: 0.5px;
+  }
+  .map-hint b { color: var(--dim); font-weight: 400; }
+
+  /* ---------- Log ---------- */
+  .log-panel { margin-top: 16px; }
+  .log-list {
+    padding: 8px 14px;
+    height: 168px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column-reverse;
+    font-size: 12px;
+  }
+  .log-entry { padding: 3px 0; color: var(--dim); border-bottom: 1px dotted rgba(255,255,255,0.04); }
+  .log-entry .tag { color: var(--green); font-weight: 700; }
+  .log-entry .tag.warn { color: var(--red); }
+  .log-entry .tag.crit { color: var(--honey); }
+  .log-entry .time { color: var(--dimmer); margin-right: 8px; }
+
+  /* ---------- Tabs ---------- */
+  .tab-row { display: flex; border-bottom: 1px solid var(--line); }
+  .tab-btn {
+    font-family: var(--mono);
+    flex: 1;
+    background: transparent;
+    border: none;
+    border-bottom: 2px solid transparent;
+    color: var(--dim);
+    font-size: 11px;
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    padding: 10px 6px;
+    cursor: pointer;
+    transition: color .15s, border-color .15s;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active { color: var(--honey); border-bottom-color: var(--honey); }
+  .tab-btn .badge { color: var(--green); }
+
+  .tab-body { display: none; }
+  .tab-body.active { display: block; }
+
+  /* ---------- Honeypot rows ---------- */
+  .qty-row {
+    display: flex; gap: 6px; padding: 8px 8px 0;
+    align-items: center;
+  }
+  .qty-row .lbl { font-size: 10px; color: var(--dimmer); letter-spacing: 1px; text-transform: uppercase; margin-right: 2px; }
+  .qty-btn {
+    font-family: var(--mono);
+    background: transparent;
+    border: 1px solid var(--line);
+    color: var(--dim);
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 2px;
+    cursor: pointer;
+  }
+  .qty-btn.active { color: var(--honey); border-color: var(--honey-dim); background: rgba(242,181,61,0.07); }
+
+  .hp-list { padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 430px; overflow-y: auto; }
+  .hp-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    align-items: center;
+    background: var(--panel-2);
+    border: 1px solid var(--line-soft);
+    border-radius: 3px;
+    padding: 9px 12px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .hp-row.affordable { border-color: var(--honey-dim); box-shadow: 0 0 12px rgba(242,181,61,0.07) inset; }
+  .hp-info .name { font-size: 13px; font-weight: 700; color: var(--text); }
+  .hp-info .name .owned-tag { color: var(--honey); margin-left: 6px; font-weight: 400; font-size: 12px; }
+  .hp-info .desc { font-size: 11px; color: var(--dim); margin-top: 2px; }
+  .hp-info .yield { font-size: 11px; color: var(--green); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .mile-wrap { margin-top: 6px; }
+  .mile-label { font-size: 10px; color: var(--dimmer); margin-bottom: 2px; }
+  .mile-label b { color: var(--honey-dim); font-weight: 400; }
+  .mile-bar { height: 3px; background: var(--line-soft); border-radius: 2px; overflow: hidden; }
+  .mile-fill { height: 100%; background: linear-gradient(90deg, var(--honey-dim), var(--honey)); width: 0%; transition: width .3s; }
+
+  .buy-btn {
+    font-family: var(--mono);
+    background: transparent;
+    border: 1px solid var(--green-dim);
+    color: var(--green);
+    padding: 8px 12px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-size: 12px;
+    min-width: 112px;
+    text-align: center;
+    transition: transform 0.08s ease, background 0.15s, border-color 0.15s;
+  }
+  .buy-btn:hover:not(:disabled) { background: rgba(85,224,138,0.09); border-color: var(--green); }
+  .buy-btn:active:not(:disabled) { transform: scale(0.96); }
+  .buy-btn:disabled { color: var(--dimmer); border-color: var(--line); cursor: not-allowed; }
+  .buy-btn .cost { display: block; font-size: 10px; margin-top: 2px; opacity: 0.85; font-variant-numeric: tabular-nums; }
+
+  .flash { animation: flashpop 0.35s ease; }
+  @keyframes flashpop {
+    0% { box-shadow: 0 0 0 0 rgba(242,181,61,0.55); }
+    100% { box-shadow: 0 0 0 10px rgba(242,181,61,0); }
+  }
+
+  /* ---------- Upgrades ---------- */
+  .up-list { padding: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 430px; overflow-y: auto; }
+  .up-row {
+    background: var(--panel-2);
+    border: 1px solid var(--line-soft);
+    border-radius: 3px;
+    padding: 9px 12px;
+    cursor: pointer;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .up-row.affordable { border-color: var(--honey-dim); box-shadow: 0 0 12px rgba(242,181,61,0.07) inset; }
+  .up-row:hover:not(.owned):not(.locked) { border-color: var(--honey); }
+  .up-row.owned { opacity: 0.35; cursor: default; }
+  .up-row.locked { display: none; }
+  .up-row .name { font-size: 12px; color: var(--honey); font-weight: 700; }
+  .up-row .desc { font-size: 11px; color: var(--dim); margin-top: 2px; }
+  .up-row .cost { font-size: 11px; color: var(--green); margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+  /* ---------- Achievements ---------- */
+  .ach-note { padding: 10px 12px 0; font-size: 11px; color: var(--dim); line-height: 1.5; }
+  .ach-note b { color: var(--honey); }
+  .ach-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 10px 8px;
+    max-height: 396px;
+    overflow-y: auto;
+  }
+  @media (max-width: 480px) { .ach-grid { grid-template-columns: 1fr; } }
+  .ach-cell {
+    background: var(--panel-2);
+    border: 1px solid var(--line-soft);
+    border-radius: 3px;
+    padding: 8px 10px;
+    opacity: 0.35;
+  }
+  .ach-cell.unlocked { opacity: 1; border-color: var(--honey-dim); }
+  .ach-cell .name { font-size: 11px; font-weight: 700; color: var(--text); }
+  .ach-cell.unlocked .name { color: var(--honey); }
+  .ach-cell .desc { font-size: 10px; color: var(--dim); margin-top: 2px; }
+
+  /* ---------- Prestige ---------- */
+  .prestige-box {
+    margin-top: 16px;
+    padding: 14px;
+    border: 1px solid var(--honey-dim);
+    border-radius: 4px;
+    background: rgba(242,181,61,0.045);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .prestige-box .desc { font-size: 12px; color: var(--dim); max-width: 62ch; line-height: 1.5; }
+  .prestige-box .desc b { color: var(--honey); }
+  .prestige-btn {
+    font-family: var(--display);
+    background: var(--honey);
+    color: #1a1305;
+    border: none;
+    padding: 11px 18px;
+    border-radius: 3px;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    white-space: nowrap;
+    box-shadow: 0 0 20px rgba(242,181,61,0.25);
+  }
+  .prestige-btn:hover:not(:disabled) { filter: brightness(1.08); }
+  .prestige-btn:disabled { background: var(--line); color: var(--dimmer); cursor: not-allowed; box-shadow: none; }
+
+  footer {
+    margin-top: 20px;
+    font-size: 10px;
+    color: var(--dimmer);
+    text-align: center;
+    letter-spacing: 0.5px;
+    line-height: 1.8;
+  }
+
+  /* ---------- Toasts ---------- */
+  #toastHost { position: fixed; top: 16px; right: 16px; z-index: 1000; display: flex; flex-direction: column; gap: 8px; max-width: 300px; }
+  .event-toast {
+    background: var(--panel);
+    border: 1px solid var(--green);
+    border-radius: 4px;
+    padding: 13px;
+    box-shadow: 0 4px 22px rgba(0,0,0,0.55);
+    animation: slidein 0.25s ease;
+  }
+  .event-toast.warn { border-color: var(--red); }
+  .event-toast.gold { border-color: var(--honey); box-shadow: 0 4px 26px rgba(242,181,61,0.18); }
+  @keyframes slidein { from { transform: translateX(30px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+  .event-toast .etitle { font-family: var(--display); font-size: 12px; font-weight: 700; color: var(--green); margin-bottom: 4px; letter-spacing: 1px; }
+  .event-toast.warn .etitle { color: var(--red); }
+  .event-toast.gold .etitle { color: var(--honey); }
+  .event-toast .ebody { font-size: 11px; color: var(--dim); margin-bottom: 10px; line-height: 1.5; }
+  .event-toast button {
+    font-family: var(--mono);
+    background: transparent;
+    border: 1px solid var(--green);
+    color: var(--green);
+    padding: 6px 10px;
+    border-radius: 3px;
+    font-size: 11px;
+    cursor: pointer;
+    width: 100%;
+  }
+  .event-toast.warn button { border-color: var(--red); color: var(--red); }
+  .event-toast.gold button { border-color: var(--honey); color: var(--honey); }
+
+  /* ---------- Save modal ---------- */
+  .modal-back {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 1100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .modal-back.open { display: flex; }
+  .modal {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    width: 100%;
+    max-width: 520px;
+    padding: 16px;
+  }
+  .modal h2 { font-family: var(--display); font-size: 14px; letter-spacing: 1.5px; margin: 0 0 8px; color: var(--honey); text-transform: uppercase; }
+  .modal p { font-size: 11px; color: var(--dim); margin: 0 0 10px; line-height: 1.5; }
+  .modal textarea {
+    width: 100%;
+    height: 96px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 8px;
+    resize: vertical;
+  }
+  .modal .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .modal .row button { flex: 1; min-width: 100px; }
+  .modal .msg { font-size: 11px; margin-top: 8px; min-height: 15px; }
+  .modal .msg.ok { color: var(--green); }
+  .modal .msg.err { color: var(--red); }
+  .m-btn {
+    font-family: var(--mono);
+    background: transparent;
+    border: 1px solid var(--green-dim);
+    color: var(--green);
+    padding: 8px 10px;
+    border-radius: 3px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .m-btn:hover { border-color: var(--green); }
+  .m-btn.honey { border-color: var(--honey-dim); color: var(--honey); }
+  .m-btn.honey:hover { border-color: var(--honey); }
+
+  /* scrollbars */
+  .hp-list::-webkit-scrollbar, .up-list::-webkit-scrollbar, .log-list::-webkit-scrollbar, .ach-grid::-webkit-scrollbar { width: 6px; }
+  .hp-list::-webkit-scrollbar-thumb, .up-list::-webkit-scrollbar-thumb, .log-list::-webkit-scrollbar-thumb, .ach-grid::-webkit-scrollbar-thumb { background: var(--green-dim); border-radius: 3px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="scanline"></div>
+<div class="wrap">
+
+  <header>
+    <h1>HONEYPOT <span class="alt">// TYCOON</span></h1>
+    <div class="head-right">
+      <button class="ghost-btn" id="saveBtn">Export save</button>
+      <button class="ghost-btn" id="loadBtn">Import save</button>
+      <div class="rep-badge" id="repBadge">REP x1.00</div>
+    </div>
+  </header>
+
+  <div class="statbar">
+    <div class="stat hero">
+      <div class="label">Intel</div>
+      <div class="value" id="statIntel">0</div>
+      <div class="sub" id="statBuff"></div>
+    </div>
+    <div class="stat">
+      <div class="label">Intel / sec</div>
+      <div class="value green" id="statRate">0</div>
+    </div>
+    <div class="stat">
+      <div class="label">Reputation</div>
+      <div class="value" id="statRP">0</div>
+      <div class="sub" id="statRPsub">+0% global yield</div>
+    </div>
+    <div class="stat">
+      <div class="label">Catches</div>
+      <div class="value" id="statCatches">0</div>
+      <div class="sub">since last report</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="col-left">
+      <div class="panel map-panel">
+        <div class="panel-head"><span>Deception Network</span><span class="count" id="hpTotalCount">0 nodes deployed</span></div>
+        <canvas id="netCanvas"></canvas>
+        <div class="map-hint">click the network to manually review logs · <b id="clickValHint">+2 intel</b></div>
+      </div>
+
+      <div class="panel log-panel">
+        <div class="panel-head"><span>Live Catch Log</span><span class="count">tail -f /var/log/honeypot</span></div>
+        <div class="log-list" id="logList"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="tab-row">
+        <button class="tab-btn active" data-tab="tabPots">Honeypots</button>
+        <button class="tab-btn" data-tab="tabUps">Upgrades <span class="badge" id="upAvailCount"></span></button>
+        <button class="tab-btn" data-tab="tabAch">Records <span class="badge" id="achCount"></span></button>
+      </div>
+
+      <div class="tab-body active" id="tabPots">
+        <div class="qty-row">
+          <span class="lbl">Buy</span>
+          <button class="qty-btn active" data-qty="1">x1</button>
+          <button class="qty-btn" data-qty="10">x10</button>
+          <button class="qty-btn" data-qty="max">MAX</button>
+        </div>
+        <div class="hp-list" id="hpList"></div>
+      </div>
+
+      <div class="tab-body" id="tabUps">
+        <div class="up-list" id="upList"></div>
+      </div>
+
+      <div class="tab-body" id="tabAch">
+        <div class="ach-note">Each record earned grants <b>+1% global yield</b>, permanently. Records survive CISO reports.</div>
+        <div class="ach-grid" id="achGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="prestige-box">
+    <div class="desc">
+      <b>Report to CISO.</b> File your findings and reset the network for permanent Reputation
+      (+2% global yield each). Requires <b>1,000,000</b> Intel banked.
+      Current report grants <b id="prestigeGainPreview">+0 RP</b> · next RP at <b id="prestigeNext">1.00M</b> Intel.
+    </div>
+    <button class="prestige-btn" id="prestigeBtn">REPORT TO CISO</button>
+  </div>
+
+  <footer>
+    <span id="lifeStats">All-time intel: 0 · Reports filed: 0 · Run time: 0m</span><br>
+    HONEYPOT TYCOON — simulated deception network. No real attackers were harmed.
+  </footer>
+</div>
+
+<div id="toastHost"></div>
+
+<div class="modal-back" id="modalBack">
+  <div class="modal">
+    <h2 id="modalTitle">Export save</h2>
+    <p id="modalDesc">Copy this save code somewhere safe. Paste it back via Import to restore — including up to 60 minutes of offline earnings at half rate.</p>
+    <textarea id="modalText" spellcheck="false"></textarea>
+    <div class="row">
+      <button class="m-btn honey" id="modalAction">Copy code</button>
+      <button class="m-btn" id="modalClose">Close</button>
+    </div>
+    <div class="msg" id="modalMsg"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ============================================================
+  // DATA
+  // ============================================================
+  /* SIM_DEFS_START */
+  const HONEYPOT_DEFS = [
+    { id: "ssh",   name: "SSH Trap",          desc: "Fake shell lures brute-force bots.",              baseCost: 15,      baseYield: 0.12, costMult: 1.15 },
+    { id: "db",    name: "Fake Database",     desc: "Decoy SQL server with juicy bait tables.",        baseCost: 100,     baseYield: 1.1,  costMult: 1.15 },
+    { id: "phish", name: "Phishing Decoy",    desc: "Convincing login page, logs credential theft.",   baseCost: 1100,    baseYield: 9.5,  costMult: 1.15 },
+    { id: "iot",   name: "IoT Decoy Farm",    desc: "Emulated smart devices attract botnet scans.",    baseCost: 12000,   baseYield: 55,   costMult: 1.15 },
+    { id: "cloud", name: "Cloud Honeynet",    desc: "Whole fake VPC, catches lateral movement.",       baseCost: 130000,  baseYield: 310,  costMult: 1.15 },
+    { id: "ai",    name: "Deception Grid AI", desc: "Self-mutating decoys, adapts to attacker TTPs.",  baseCost: 1400000, baseYield: 1750, costMult: 1.15 },
+  ];
+
+  const UPGRADE_DEFS = [
+    { id: "ssh_u1",   name: "Hardened SSH Banner",      desc: "SSH Trap yield x2.",          cost: 500,      target: "ssh",    mult: 2,    requiresOwned: 5 },
+    { id: "db_u1",    name: "Bigger Bait Tables",       desc: "Fake Database yield x2.",     cost: 3500,     target: "db",     mult: 2,    requiresOwned: 5 },
+    { id: "phish_u1", name: "Cloned Login Portal",      desc: "Phishing Decoy yield x2.",    cost: 30000,    target: "phish",  mult: 2,    requiresOwned: 5 },
+    { id: "iot_u1",   name: "Firmware Emulation",       desc: "IoT Decoy Farm yield x2.",    cost: 300000,   target: "iot",    mult: 2,    requiresOwned: 5 },
+    { id: "cloud_u1", name: "Multi-Region Honeynet",    desc: "Cloud Honeynet yield x2.",    cost: 3200000,  target: "cloud",  mult: 2,    requiresOwned: 5 },
+    { id: "ai_u1",    name: "Adversarial Training",     desc: "Deception Grid AI yield x2.", cost: 30000000, target: "ai",     mult: 2,    requiresOwned: 5 },
+    { id: "g1",       name: "Threat Intel Feed",        desc: "All honeypots yield +10%.",   cost: 2000,     target: "global", mult: 1.10, requiresOwned: 0 },
+    { id: "g2",       name: "Automated Triage",         desc: "All honeypots yield +25%.",   cost: 45000,    target: "global", mult: 1.25, requiresOwned: 0 },
+    { id: "g3",       name: "SOC Night Shift",          desc: "All honeypots yield +25%.",   cost: 600000,   target: "global", mult: 1.25, requiresOwned: 0 },
+    { id: "g4",       name: "Deception Orchestration",  desc: "All honeypots yield x2.",     cost: 8000000,  target: "global", mult: 2.0,  requiresOwned: 0 },
+  ];
+
+  const MILESTONES = [25, 50, 100, 200, 400]; // each threshold reached doubles that honeypot's yield
+  /* SIM_DEFS_END */
+
+  const ACHIEVEMENT_DEFS = [
+    { id: "first_pot",  name: "Open For Business",    desc: "Deploy your first honeypot.",       check: s => totalNodesOf(s) >= 1 },
+    { id: "ten_ssh",    name: "Script Kiddie Magnet", desc: "Deploy 10 SSH Traps.",              check: s => s.honeypots.ssh >= 10 },
+    { id: "ten_db",     name: "Data Siren",           desc: "Deploy 10 Fake Databases.",         check: s => s.honeypots.db >= 10 },
+    { id: "ten_phish",  name: "Gone Phishing",        desc: "Deploy 10 Phishing Decoys.",        check: s => s.honeypots.phish >= 10 },
+    { id: "ten_iot",    name: "Botnet Buffet",        desc: "Deploy 10 IoT Decoy Farms.",        check: s => s.honeypots.iot >= 10 },
+    { id: "ten_cloud",  name: "Cloud Cover",          desc: "Deploy 10 Cloud Honeynets.",        check: s => s.honeypots.cloud >= 10 },
+    { id: "ten_ai",     name: "Ghost In The Machine", desc: "Deploy 10 Deception Grid AIs.",     check: s => s.honeypots.ai >= 10 },
+    { id: "hundred",    name: "Full Mesh",            desc: "Reach 100 total nodes deployed.",   check: s => totalNodesOf(s) >= 100 },
+    { id: "millionaire",name: "Seven Figures",        desc: "Bank 1,000,000 Intel at once.",     check: s => s.intel >= 1e6 },
+    { id: "clicker",    name: "Click Ops",            desc: "Manually review logs 200 times.",   check: s => s.stats.manualClicks >= 200 },
+    { id: "crit",       name: "Needle In A Haystack", desc: "Land a critical log review.",       check: s => s.stats.crits >= 1 },
+    { id: "capture5",   name: "Bug Bounty",           desc: "Capture 5 live attackers.",         check: s => s.stats.captures >= 5 },
+    { id: "dismiss5",   name: "Inbox Zero",           desc: "Dismiss 5 false-positive floods.",  check: s => s.stats.dismissals >= 5 },
+    { id: "frenzy",     name: "Zero Cool",            desc: "Ride a Zero-Day Frenzy.",           check: s => s.stats.frenzies >= 1 },
+    { id: "report1",    name: "Paper Trail",          desc: "File your first CISO report.",      check: s => s.stats.reports >= 1 },
+    { id: "report5",    name: "Trusted Advisor",      desc: "File 5 CISO reports.",              check: s => s.stats.reports >= 5 },
+  ];
+
+  const LOG_TARGETS = [
+    "port 22 via SSH Trap", "the fake customer table via Fake Database", "a spoofed login form via Phishing Decoy",
+    "a fake camera feed via IoT Decoy Farm", "a decoy S3 bucket via Cloud Honeynet", "an adaptive lure via Deception Grid AI"
+  ];
+  function randIp(){ return `${rnd(1,223)}.${rnd(0,255)}.${rnd(0,255)}.${rnd(1,254)}`; }
+  function rnd(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+
+  // ============================================================
+  // STATE
+  // ============================================================
+  const SAVE_VERSION = 2;
+  function freshState(){
+    const s = {
+      v: SAVE_VERSION,
+      intel: 0,
+      totalCatches: 0,
+      reputationPoints: 0,
+      honeypots: {},
+      upgradesOwned: {},
+      achievements: {},
+      buyQty: "1",
+      eventDebuffUntil: 0,     // seconds on the game clock
+      frenzyUntil: 0,
+      gameClock: 0,            // total seconds played across saves
+      runStart: 0,
+      nextEventAt: 20 + Math.random()*15,
+      stats: { allTimeIntel: 0, manualClicks: 0, crits: 0, captures: 0, dismissals: 0, frenzies: 0, reports: 0 },
+    };
+    HONEYPOT_DEFS.forEach(h => s.honeypots[h.id] = 0);
+    return s;
+  }
+  let state = freshState();
+
+  // ============================================================
+  // MATH / HELPERS
+  // ============================================================
+  /* SIM_MATH_START */
+  function fmt(n){
+    if (!isFinite(n)) return "∞";
+    if (n < 1000) return n.toFixed(n < 10 ? 2 : 1).replace(/\.0$/, "");
+    const units = ["", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp"];
+    let u = 0;
+    while (n >= 1000 && u < units.length - 1) { n /= 1000; u++; }
+    return n.toFixed(2) + units[u];
+  }
+
+  function totalNodesOf(s){ return HONEYPOT_DEFS.reduce((sum, d) => sum + s.honeypots[d.id], 0); }
+  function repMultiplier(s){ return 1 + s.reputationPoints * 0.02; }
+  function achMultiplier(s){ return 1 + Object.keys(s.achievements).length * 0.01; }
+
+  function milestoneMultiplier(s, hpId){
+    const owned = s.honeypots[hpId];
+    let mult = 1;
+    for (const m of MILESTONES) if (owned >= m) mult *= 2;
+    return mult;
+  }
+  function upgradeMultiplierFor(s, hpId){
+    let mult = 1;
+    for (const u of UPGRADE_DEFS) if (s.upgradesOwned[u.id] && u.target === hpId) mult *= u.mult;
+    return mult;
+  }
+  function globalUpgradeMultiplier(s){
+    let mult = 1;
+    for (const u of UPGRADE_DEFS) if (s.upgradesOwned[u.id] && u.target === "global") mult *= u.mult;
+    return mult;
+  }
+  function buffFactor(s){
+    let f = 1;
+    if (s.gameClock < s.eventDebuffUntil) f *= 0.5;
+    if (s.gameClock < s.frenzyUntil) f *= 3;
+    return f;
+  }
+  function hpYieldEach(s, def){
+    return def.baseYield
+      * upgradeMultiplierFor(s, def.id)
+      * milestoneMultiplier(s, def.id)
+      * globalUpgradeMultiplier(s)
+      * repMultiplier(s)
+      * achMultiplier(s)
+      * buffFactor(s);
+  }
+  function hpYieldTotal(s, def){ return hpYieldEach(s, def) * s.honeypots[def.id]; }
+  function totalRateOf(s){ return HONEYPOT_DEFS.reduce((sum, d) => sum + hpYieldTotal(s, d), 0); }
+
+  function costForN(s, def, n){
+    // geometric series: base * mult^owned * (mult^n - 1) / (mult - 1)
+    const owned = s.honeypots[def.id];
+    const m = def.costMult;
+    return Math.ceil(def.baseCost * Math.pow(m, owned) * (Math.pow(m, n) - 1) / (m - 1));
+  }
+  function maxAffordable(s, def){
+    const owned = s.honeypots[def.id];
+    const m = def.costMult;
+    const base = def.baseCost * Math.pow(m, owned);
+    if (s.intel < Math.ceil(base)) return 0;
+    // solve base*(m^n - 1)/(m-1) <= intel for n
+    let k = Math.max(1, Math.floor(Math.log(s.intel * (m - 1) / base + 1) / Math.log(m)));
+    while (k > 1 && costForN(s, def, k) > s.intel) k--;
+    return costForN(s, def, k) <= s.intel ? k : 0;
+  }
+  /* SIM_MATH_END */
+
+  function totalRate(){ return totalRateOf(state); }
+
+  function manualScanValue(){
+    // flat base + a slice of production so clicking stays semi-relevant midgame
+    return (2 + totalRate() * 0.01) * repMultiplier(state) * achMultiplier(state);
+  }
+
+  function gainIntel(n){
+    state.intel += n;
+    state.stats.allTimeIntel += n;
+  }
+
+  // ============================================================
+  // BUYING
+  // ============================================================
+  function purchaseQty(def){
+    if (state.buyQty === "max") return maxAffordable(state, def);
+    return parseInt(state.buyQty, 10);
+  }
+  function buyHoneypot(id){
+    const def = HONEYPOT_DEFS.find(h => h.id === id);
+    const n = purchaseQty(def);
+    if (n <= 0) return;
+    const cost = costForN(state, def, n);
+    if (state.intel >= cost) {
+      state.intel -= cost;
+      state.honeypots[id] += n;
+      pulseRow("row_" + id);
+      dirty = true;
+    }
+  }
+  function buyUpgrade(id){
+    const up = UPGRADE_DEFS.find(u => u.id === id);
+    if (state.upgradesOwned[id]) return;
+    if (state.intel >= up.cost && upgradeVisible(up)) {
+      state.intel -= up.cost;
+      state.upgradesOwned[id] = true;
+      pulseRow("up_" + id);
+      pushLog(`Upgrade installed: ${up.name}.`);
+      dirty = true;
+    }
+  }
+  function upgradeVisible(u){
+    if (u.target === "global") return true;
+    return state.honeypots[u.target] >= u.requiresOwned;
+  }
+  function pulseRow(domId){
+    const row = document.getElementById(domId);
+    if (row) { row.classList.remove("flash"); void row.offsetWidth; row.classList.add("flash"); }
+  }
+
+  // ============================================================
+  // LOG
+  // ============================================================
+  const logList = document.getElementById("logList");
+  function pushLog(text, kind){
+    const el = document.createElement("div");
+    el.className = "log-entry";
+    const ts = new Date().toTimeString().slice(0,8);
+    const tag = kind === "warn" ? "ALERT" : kind === "crit" ? "CRIT" : "CATCH";
+    el.innerHTML = `<span class="time">${ts}</span><span class="tag${kind ? " " + kind : ""}">${tag}</span> — ${text}`;
+    logList.prepend(el);
+    while (logList.children.length > 60) logList.removeChild(logList.lastChild);
+  }
+
+  let lastCatchLog = 0;
+  function maybeLogCatch(nowMs){
+    if (totalRate() <= 0) return;
+    if (nowMs - lastCatchLog < 2500) return;
+    lastCatchLog = nowMs;
+    if (Math.random() < 0.05) {
+      // critical catch — burst bonus worth ~12s of production
+      const bonus = totalRate() * 12;
+      gainIntel(bonus);
+      pushLog(`High-value target ${randIp()} fully profiled — +${fmt(bonus)} Intel.`, "crit");
+      map.burstAtRandomNode(true);
+      dirty = true;
+    } else {
+      const target = LOG_TARGETS[rnd(0, LOG_TARGETS.length - 1)];
+      pushLog(`Caught scanner ${randIp()} probing ${target}.`);
+    }
+  }
+
+  // ============================================================
+  // EVENTS
+  // ============================================================
+  const toastHost = document.getElementById("toastHost");
+  function triggerRandomEvent(){
+    const roll = Math.random();
+    if (roll < 0.4) {
+      showToast({
+        kind: "ok",
+        title: "LIVE ATTACKER DETECTED",
+        body: "An active intrusion attempt is hitting your network. Capture the session for a burst of Intel.",
+        btnLabel: "CAPTURE SESSION",
+        onClick: () => {
+          const bonus = Math.max(50, totalRate() * rnd(20, 45));
+          gainIntel(bonus);
+          state.stats.captures++;
+          pushLog(`Captured live attacker session — bonus +${fmt(bonus)} Intel.`);
+          dirty = true;
+        }
+      });
+    } else if (roll < 0.7) {
+      showToast({
+        kind: "gold",
+        title: "ZERO-DAY SIGHTING",
+        body: "A novel exploit is spraying the whole internet. Retune your lures to feast: 3x yield for 30 seconds.",
+        btnLabel: "RETUNE LURES",
+        onClick: () => {
+          state.frenzyUntil = state.gameClock + 30;
+          state.stats.frenzies++;
+          pushLog("Lures retuned to a zero-day wave — yield x3 for 30s.", "crit");
+          dirty = true;
+        }
+      });
+    } else {
+      state.eventDebuffUntil = state.gameClock + 20;
+      pushLog("Alert triage backlog is degrading sensor accuracy.", "warn");
+      showToast({
+        kind: "warn",
+        title: "FALSE POSITIVE FLOOD",
+        body: "Alert fatigue is cutting network yield by 50%. Dismiss now to clear it immediately.",
+        btnLabel: "DISMISS ALERTS",
+        onClick: () => {
+          state.eventDebuffUntil = 0;
+          state.stats.dismissals++;
+          pushLog("Alert backlog cleared — yield restored.");
+          dirty = true;
+        }
+      });
+      dirty = true;
+    }
+    state.nextEventAt = state.gameClock + 25 + Math.random()*30;
+  }
+
+  function showToast({kind, title, body, btnLabel, onClick}){
+    const el = document.createElement("div");
+    el.className = "event-toast" + (kind === "warn" ? " warn" : kind === "gold" ? " gold" : "");
+    el.innerHTML = `<div class="etitle">${title}</div><div class="ebody">${body}</div>`;
+    const btn = document.createElement("button");
+    btn.textContent = btnLabel;
+    btn.onclick = () => { onClick(); el.remove(); };
+    el.appendChild(btn);
+    toastHost.appendChild(el);
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 12000);
+  }
+
+  // ============================================================
+  // ACHIEVEMENTS
+  // ============================================================
+  function checkAchievements(){
+    for (const a of ACHIEVEMENT_DEFS) {
+      if (!state.achievements[a.id] && a.check(state)) {
+        state.achievements[a.id] = true;
+        pushLog(`Record earned: ${a.name} — +1% global yield.`, "crit");
+        showToast({
+          kind: "gold",
+          title: "RECORD EARNED",
+          body: `${a.name} — ${a.desc} Permanent +1% global yield.`,
+          btnLabel: "LOG IT",
+          onClick: () => {}
+        });
+        dirty = true;
+      }
+    }
+  }
+
+  // ============================================================
+  // PRESTIGE
+  // ============================================================
+  function prestigeGain(){ return Math.floor(Math.sqrt(Math.max(0, state.intel) / 1e6)); }
+  function nextRpThreshold(){ return Math.pow(prestigeGain() + 1, 2) * 1e6; }
+  function doPrestige(){
+    const gain = prestigeGain();
+    if (gain <= 0) return;
+    state.reputationPoints += gain;
+    state.stats.reports++;
+    state.intel = 0;
+    state.totalCatches = 0;
+    HONEYPOT_DEFS.forEach(h => state.honeypots[h.id] = 0);
+    state.upgradesOwned = {};        // run-based purchases reset; RP + records persist
+    state.eventDebuffUntil = 0;
+    state.frenzyUntil = 0;
+    state.runStart = state.gameClock;
+    pushLog(`Filed report to CISO. Reputation +${gain}. Network reset.`, "crit");
+    checkAchievements();
+    dirty = true;
+  }
+
+  // ============================================================
+  // SAVE / LOAD — portable save codes, works anywhere (no browser storage)
+  // ============================================================
+  function encodeSave(){
+    const payload = { ...state, savedAt: Date.now() };
+    return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+  }
+  function decodeSave(code){
+    const json = decodeURIComponent(escape(atob(code.trim())));
+    const data = JSON.parse(json);
+    if (!data || typeof data.intel !== "number" || !data.honeypots) throw new Error("bad save");
+    return data;
+  }
+  function applySave(data){
+    const fresh = freshState();
+    state = {
+      ...fresh,
+      ...data,
+      honeypots: { ...fresh.honeypots, ...data.honeypots },
+      upgradesOwned: { ...(data.upgradesOwned || {}) },
+      achievements: { ...(data.achievements || {}) },
+      stats: { ...fresh.stats, ...(data.stats || {}) },
+      eventDebuffUntil: 0,
+      frenzyUntil: 0,
+    };
+    state.buyQty = ["1","10","max"].includes(state.buyQty) ? state.buyQty : "1";
+    state.nextEventAt = state.gameClock + 20 + Math.random()*15;
+    // offline earnings: up to 60 min at 50% rate
+    let offlineMsg = "";
+    if (data.savedAt) {
+      const away = Math.min(3600, Math.max(0, (Date.now() - data.savedAt) / 1000));
+      const rate = totalRateOf(state);
+      if (away > 30 && rate > 0) {
+        const gained = rate * away * 0.5;
+        gainIntel(gained);
+        offlineMsg = ` While you were away (${Math.round(away/60)}m), the network banked +${fmt(gained)} Intel.`;
+      }
+    }
+    buildAll();
+    pushLog("Save imported. Network state restored." + offlineMsg, "crit");
+    dirty = true;
+  }
+
+  // Modal wiring
+  const modalBack = document.getElementById("modalBack");
+  const modalTitle = document.getElementById("modalTitle");
+  const modalDesc = document.getElementById("modalDesc");
+  const modalText = document.getElementById("modalText");
+  const modalAction = document.getElementById("modalAction");
+  const modalMsg = document.getElementById("modalMsg");
+  let modalMode = "export";
+
+  function openModal(mode){
+    modalMode = mode;
+    modalMsg.textContent = "";
+    modalMsg.className = "msg";
+    if (mode === "export") {
+      modalTitle.textContent = "Export save";
+      modalDesc.textContent = "Copy this save code somewhere safe. Paste it back via Import to restore — including up to 60 minutes of offline earnings at half rate.";
+      modalText.value = encodeSave();
+      modalText.readOnly = true;
+      modalAction.textContent = "Copy code";
+    } else {
+      modalTitle.textContent = "Import save";
+      modalDesc.textContent = "Paste a save code below and load it. This replaces your current progress.";
+      modalText.value = "";
+      modalText.readOnly = false;
+      modalAction.textContent = "Load save";
+    }
+    modalBack.classList.add("open");
+    if (mode === "import") modalText.focus();
+  }
+  modalAction.onclick = () => {
+    if (modalMode === "export") {
+      modalText.select();
+      const done = () => { modalMsg.textContent = "Copied to clipboard."; modalMsg.className = "msg ok"; };
+      const fail = () => { modalMsg.textContent = "Select the text and copy manually."; modalMsg.className = "msg err"; };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(modalText.value).then(done, () => {
+          try { document.execCommand("copy"); done(); } catch(e){ fail(); }
+        });
+      } else {
+        try { document.execCommand("copy"); done(); } catch(e){ fail(); }
+      }
+    } else {
+      try {
+        applySave(decodeSave(modalText.value));
+        modalMsg.textContent = "Save loaded.";
+        modalMsg.className = "msg ok";
+        setTimeout(() => modalBack.classList.remove("open"), 600);
+      } catch(e) {
+        modalMsg.textContent = "That code didn't parse. Check you pasted the whole thing.";
+        modalMsg.className = "msg err";
+      }
+    }
+  };
+  document.getElementById("modalClose").onclick = () => modalBack.classList.remove("open");
+  modalBack.addEventListener("click", e => { if (e.target === modalBack) modalBack.classList.remove("open"); });
+  document.getElementById("saveBtn").onclick = () => openModal("export");
+  document.getElementById("loadBtn").onclick = () => openModal("import");
+
+  // ============================================================
+  // NETWORK MAP (canvas)
+  // ============================================================
+  const map = (function(){
+    const canvas = document.getElementById("netCanvas");
+    const ctx = canvas.getContext("2d");
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let W = 0, H = 0, dpr = 1;
+    let attackers = [];   // {x,y,node,speed}
+    let pulses = [];      // data pulses core->node {t,node}
+    let bursts = [];      // {x,y,r,alpha,gold}
+    let floats = [];      // {x,y,alpha,text,color}
+    let ripples = [];     // click ripples {x,y,r,alpha}
+
+    const C = {
+      honey: "#f2b53d", honeyBright: "#ffd06a",
+      green: "#55e08a", red: "#ff5d55",
+    };
+
+    function resize(){
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      const rect = canvas.getBoundingClientRect();
+      W = rect.width; H = rect.height;
+      canvas.width = Math.max(1, Math.round(W * dpr));
+      canvas.height = Math.max(1, Math.round(H * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+
+    function center(){ return { x: W/2, y: H/2 }; }
+    function ringRadius(){ return Math.min(W, H) * 0.36; }
+
+    // one cluster anchor per honeypot type
+    function anchors(){
+      const c = center(), R = ringRadius();
+      return HONEYPOT_DEFS.map((def, i) => {
+        const ang = -Math.PI/2 + i * (Math.PI*2 / HONEYPOT_DEFS.length);
+        return { def, ang, x: c.x + Math.cos(ang)*R, y: c.y + Math.sin(ang)*R };
+      });
+    }
+    function activeAnchors(){ return anchors().filter(a => state.honeypots[a.def.id] > 0); }
+
+    function drawHex(x, y, r, stroke, fill, glow){
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = Math.PI/6 + i * Math.PI/3;
+        const px = x + Math.cos(a)*r, py = y + Math.sin(a)*r;
+        i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      if (glow) { ctx.shadowColor = glow; ctx.shadowBlur = 16; }
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
+      ctx.shadowBlur = 0;
+    }
+
+    function spawnAttacker(){
+      const targets = activeAnchors();
+      const c = center();
+      const node = targets.length ? targets[rnd(0, targets.length-1)] : { x: c.x, y: c.y };
+      const edgeAng = Math.random() * Math.PI * 2;
+      const edgeR = Math.max(W, H) * 0.72;
+      attackers.push({
+        x: c.x + Math.cos(edgeAng)*edgeR,
+        y: c.y + Math.sin(edgeAng)*edgeR,
+        node,
+        speed: 60 + Math.random()*70,
+      });
+    }
+
+    function burst(x, y, gold){ bursts.push({ x, y, r: 3, alpha: 0.9, gold }); }
+    function burstAtRandomNode(gold){
+      if (reduceMotion) return;
+      const targets = activeAnchors();
+      const n = targets.length ? targets[rnd(0, targets.length-1)] : center();
+      burst(n.x, n.y, gold);
+    }
+    function floatText(x, y, text, color){
+      floats.push({ x, y, alpha: 1, text, color });
+      if (floats.length > 12) floats.shift();
+    }
+
+    let spawnAcc = 0;
+    function step(dt){
+      if (reduceMotion) return;
+      // attacker spawn rate scales gently with income
+      const rate = totalRate();
+      const perSec = rate <= 0 ? 0 : Math.min(4, 0.4 + Math.log10(1 + rate) * 0.55);
+      spawnAcc += perSec * dt;
+      while (spawnAcc >= 1 && attackers.length < 16) { spawnAcc -= 1; spawnAttacker(); }
+      spawnAcc = Math.min(spawnAcc, 2);
+
+      for (let i = attackers.length - 1; i >= 0; i--) {
+        const a = attackers[i];
+        const dx = a.node.x - a.x, dy = a.node.y - a.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 6) {
+          burst(a.node.x, a.node.y, false);
+          attackers.splice(i, 1);
+          continue;
+        }
+        a.x += dx/dist * a.speed * dt;
+        a.y += dy/dist * a.speed * dt;
+      }
+
+      if (Math.random() < dt * 1.2) {
+        const targets = activeAnchors();
+        if (targets.length) pulses.push({ t: 0, node: targets[rnd(0, targets.length-1)] });
+      }
+      for (let i = pulses.length - 1; i >= 0; i--) {
+        pulses[i].t += dt * 1.4;
+        if (pulses[i].t >= 1) pulses.splice(i, 1);
+      }
+      for (let i = bursts.length - 1; i >= 0; i--) {
+        const b = bursts[i];
+        b.r += dt * 60; b.alpha -= dt * 2.2;
+        if (b.alpha <= 0) bursts.splice(i, 1);
+      }
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const r = ripples[i];
+        r.r += dt * 120; r.alpha -= dt * 2.5;
+        if (r.alpha <= 0) ripples.splice(i, 1);
+      }
+      for (let i = floats.length - 1; i >= 0; i--) {
+        const f = floats[i];
+        f.y -= dt * 28; f.alpha -= dt * 0.9;
+        if (f.alpha <= 0) floats.splice(i, 1);
+      }
+    }
+
+    function draw(nowSec){
+      if (W === 0) resize();
+      ctx.clearRect(0, 0, W, H);
+      const c = center();
+      const anc = anchors();
+      const frenzied = state.gameClock < state.frenzyUntil;
+      const debuffed = state.gameClock < state.eventDebuffUntil;
+
+      // links core -> active clusters
+      for (const a of anc) {
+        if (state.honeypots[a.def.id] <= 0) continue;
+        ctx.strokeStyle = "rgba(85,224,138,0.14)";
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(c.x, c.y); ctx.lineTo(a.x, a.y); ctx.stroke();
+      }
+      // data pulses along links
+      for (const p of pulses) {
+        const x = c.x + (p.node.x - c.x) * p.t;
+        const y = c.y + (p.node.y - c.y) * p.t;
+        ctx.fillStyle = "rgba(85,224,138,0.8)";
+        ctx.beginPath(); ctx.arc(x, y, 2, 0, Math.PI*2); ctx.fill();
+      }
+
+      // core (SOC)
+      const pulse = reduceMotion ? 0 : Math.sin(nowSec * 2.2) * 1.5;
+      const coreColor = debuffed ? C.red : C.green;
+      drawHex(c.x, c.y, 15 + pulse, coreColor, "rgba(85,224,138,0.08)", coreColor);
+      ctx.fillStyle = "rgba(116,144,124,0.9)";
+      ctx.font = "10px 'JetBrains Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("SOC", c.x, c.y + 32);
+
+      // honeypot clusters
+      for (const a of anc) {
+        const owned = state.honeypots[a.def.id];
+        if (owned <= 0) {
+          ctx.strokeStyle = "rgba(116,144,124,0.25)";
+          ctx.setLineDash([2, 3]);
+          ctx.beginPath(); ctx.arc(a.x, a.y, 7, 0, Math.PI*2); ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          const dots = Math.min(8, 1 + Math.floor(Math.log2(owned + 1)));
+          const size = 4 + Math.min(4, Math.log10(owned + 1) * 2);
+          const col = frenzied ? C.honeyBright : C.honey;
+          for (let d = 0; d < dots; d++) {
+            const da = (d / dots) * Math.PI * 2 + a.ang;
+            const dr = d === 0 ? 0 : 12 + (d % 2) * 5;
+            const x = a.x + Math.cos(da) * dr, y = a.y + Math.sin(da) * dr;
+            ctx.shadowColor = col; ctx.shadowBlur = 10;
+            ctx.fillStyle = d === 0 ? col : "rgba(242,181,61,0.75)";
+            ctx.beginPath(); ctx.arc(x, y, d === 0 ? size : 2.5, 0, Math.PI*2); ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+          ctx.fillStyle = "rgba(242,181,61,0.85)";
+          ctx.font = "9px 'JetBrains Mono', monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("x" + owned, a.x, a.y + 27);
+        }
+        // type labels outside the ring
+        const lx = c.x + Math.cos(a.ang) * (ringRadius() + 36);
+        const ly = c.y + Math.sin(a.ang) * (ringRadius() + 36);
+        ctx.fillStyle = owned > 0 ? "rgba(116,144,124,0.7)" : "rgba(74,92,80,0.5)";
+        ctx.font = "8px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(a.def.name.toUpperCase(), lx, ly);
+      }
+
+      // attackers
+      for (const a of attackers) {
+        ctx.shadowColor = C.red; ctx.shadowBlur = 8;
+        ctx.fillStyle = C.red;
+        ctx.beginPath(); ctx.arc(a.x, a.y, 2.6, 0, Math.PI*2); ctx.fill();
+        ctx.shadowBlur = 0;
+        const dx = a.node.x - a.x, dy = a.node.y - a.y;
+        const d = Math.hypot(dx, dy) || 1;
+        ctx.strokeStyle = "rgba(255,93,85,0.28)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(a.x - dx/d*10, a.y - dy/d*10);
+        ctx.stroke();
+      }
+
+      // bursts + ripples
+      for (const b of bursts) {
+        ctx.strokeStyle = b.gold ? `rgba(255,208,106,${b.alpha})` : `rgba(242,181,61,${b.alpha * 0.8})`;
+        ctx.lineWidth = b.gold ? 2 : 1.5;
+        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI*2); ctx.stroke();
+      }
+      for (const r of ripples) {
+        ctx.strokeStyle = `rgba(85,224,138,${r.alpha * 0.6})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.arc(r.x, r.y, r.r, 0, Math.PI*2); ctx.stroke();
+      }
+
+      // floating texts
+      for (const f of floats) {
+        ctx.globalAlpha = Math.max(0, f.alpha);
+        ctx.fillStyle = f.color;
+        ctx.font = "700 12px 'Chakra Petch', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(f.text, f.x, f.y);
+        ctx.globalAlpha = 1;
+      }
+
+      // frenzy frame
+      if (frenzied && !reduceMotion) {
+        ctx.strokeStyle = `rgba(255,208,106,${0.25 + Math.sin(nowSec*6)*0.12})`;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(1, 1, W-2, H-2);
+      }
+    }
+
+    canvas.addEventListener("pointerdown", e => {
+      const rect = canvas.getBoundingClientRect();
+      const x = e.clientX - rect.left, y = e.clientY - rect.top;
+      const crit = Math.random() < 0.05;
+      let gained = manualScanValue();
+      if (crit) { gained *= 10; state.stats.crits++; }
+      gainIntel(gained);
+      state.stats.manualClicks++;
+      if (!reduceMotion) ripples.push({ x, y, r: 4, alpha: 0.8 });
+      floatText(x, y - 8, (crit ? "CRIT +" : "+") + fmt(gained), crit ? "#ffd06a" : "#55e08a");
+      if (crit) pushLog(`Manual review found a buried IOC — +${fmt(gained)} Intel.`, "crit");
+      dirty = true;
+    });
+
+    resize();
+    return { step, draw, resize, burstAtRandomNode };
+  })();
+
+  // ============================================================
+  // DOM BUILD + RENDER
+  // ============================================================
+  const hpListEl = document.getElementById("hpList");
+  const upListEl = document.getElementById("upList");
+  const achGridEl = document.getElementById("achGrid");
+  let dirty = true;
+
+  function buildHoneypotRows(){
+    hpListEl.innerHTML = "";
+    HONEYPOT_DEFS.forEach(def => {
+      const row = document.createElement("div");
+      row.className = "hp-row";
+      row.id = "row_" + def.id;
+      row.innerHTML = `
+        <div class="hp-info">
+          <div class="name">${def.name}<span class="owned-tag" id="owned_${def.id}"></span></div>
+          <div class="desc">${def.desc}</div>
+          <div class="yield" id="yield_${def.id}"></div>
+          <div class="mile-wrap" id="milewrap_${def.id}" style="display:none">
+            <div class="mile-label" id="milelabel_${def.id}"></div>
+            <div class="mile-bar"><div class="mile-fill" id="milefill_${def.id}"></div></div>
+          </div>
+        </div>
+        <button class="buy-btn" id="buy_${def.id}"></button>
+      `;
+      hpListEl.appendChild(row);
+      document.getElementById("buy_" + def.id).onclick = () => buyHoneypot(def.id);
+    });
+  }
+
+  function buildUpgradeRows(){
+    upListEl.innerHTML = "";
+    UPGRADE_DEFS.forEach(u => {
+      const row = document.createElement("div");
+      row.className = "up-row";
+      row.id = "up_" + u.id;
+      row.innerHTML = `
+        <div class="name">${u.name}</div>
+        <div class="desc">${u.desc}</div>
+        <div class="cost" id="upcost_${u.id}"></div>
+      `;
+      row.onclick = () => buyUpgrade(u.id);
+      upListEl.appendChild(row);
+    });
+  }
+
+  function buildAchievements(){
+    achGridEl.innerHTML = "";
+    ACHIEVEMENT_DEFS.forEach(a => {
+      const cell = document.createElement("div");
+      cell.className = "ach-cell";
+      cell.id = "ach_" + a.id;
+      cell.innerHTML = `<div class="name">${a.name}</div><div class="desc">${a.desc}</div>`;
+      achGridEl.appendChild(cell);
+    });
+  }
+
+  function buildAll(){
+    buildHoneypotRows();
+    buildUpgradeRows();
+    buildAchievements();
+    document.querySelectorAll(".qty-btn").forEach(b => {
+      b.classList.toggle("active", b.dataset.qty === state.buyQty);
+    });
+  }
+
+  function nextMilestone(owned){
+    for (const m of MILESTONES) if (owned < m) return m;
+    return null;
+  }
+  function prevMilestone(owned){
+    let p = 0;
+    for (const m of MILESTONES) if (owned >= m) p = m;
+    return p;
+  }
+
+  function renderAll(){
+    document.getElementById("statIntel").textContent = fmt(state.intel);
+    document.getElementById("statRate").textContent = fmt(totalRate()) + "/s";
+    document.getElementById("statRP").textContent = fmt(state.reputationPoints);
+    document.getElementById("statRPsub").textContent = `+${Math.round((repMultiplier(state)-1)*100)}% global yield`;
+    document.getElementById("statCatches").textContent = fmt(state.totalCatches);
+    document.getElementById("repBadge").textContent = `REP x${repMultiplier(state).toFixed(2)}`;
+
+    const buffEl = document.getElementById("statBuff");
+    if (state.gameClock < state.frenzyUntil) {
+      buffEl.textContent = `ZERO-DAY FRENZY x3 · ${Math.ceil(state.frenzyUntil - state.gameClock)}s`;
+      buffEl.style.color = "var(--honey-bright)";
+    } else if (state.gameClock < state.eventDebuffUntil) {
+      buffEl.textContent = `ALERT FATIGUE x0.5 · ${Math.ceil(state.eventDebuffUntil - state.gameClock)}s`;
+      buffEl.style.color = "var(--red)";
+    } else {
+      buffEl.textContent = "";
+    }
+
+    document.getElementById("clickValHint").textContent = `+${fmt(manualScanValue())} intel`;
+
+    let nodes = 0;
+    HONEYPOT_DEFS.forEach(def => {
+      const owned = state.honeypots[def.id];
+      nodes += owned;
+      const isMax = state.buyQty === "max";
+      const maxN = isMax ? maxAffordable(state, def) : 0;
+      const n = isMax ? Math.max(1, maxN) : parseInt(state.buyQty, 10);
+      const cost = costForN(state, def, n);
+      const affordable = isMax ? maxN > 0 : state.intel >= cost;
+      document.getElementById("row_" + def.id).classList.toggle("affordable", affordable);
+      document.getElementById("owned_" + def.id).textContent = owned > 0 ? `x${owned}` : "";
+      document.getElementById("yield_" + def.id).textContent =
+        owned > 0
+          ? `+${fmt(hpYieldTotal(state, def))}/s total · ${fmt(hpYieldEach(state, def))}/s each`
+          : `${fmt(hpYieldEach(state, def))}/s each`;
+      const btn = document.getElementById("buy_" + def.id);
+      btn.disabled = !affordable;
+      btn.innerHTML = `Deploy x${n} <span class="cost">${fmt(cost)} intel</span>`;
+
+      // milestone progress
+      const wrap = document.getElementById("milewrap_" + def.id);
+      const next = nextMilestone(owned);
+      if (owned > 0 && next) {
+        wrap.style.display = "";
+        const prev = prevMilestone(owned);
+        const pct = ((owned - prev) / (next - prev)) * 100;
+        document.getElementById("milelabel_" + def.id).innerHTML = `next <b>x2</b> at ${next} (${owned}/${next})`;
+        document.getElementById("milefill_" + def.id).style.width = pct.toFixed(1) + "%";
+      } else if (owned > 0) {
+        wrap.style.display = "";
+        document.getElementById("milelabel_" + def.id).innerHTML = `all milestones reached (<b>x${Math.pow(2, MILESTONES.length)}</b>)`;
+        document.getElementById("milefill_" + def.id).style.width = "100%";
+      } else {
+        wrap.style.display = "none";
+      }
+    });
+    document.getElementById("hpTotalCount").textContent = `${nodes} nodes deployed`;
+
+    let availCount = 0;
+    UPGRADE_DEFS.forEach(u => {
+      const row = document.getElementById("up_" + u.id);
+      const owned = !!state.upgradesOwned[u.id];
+      const visible = upgradeVisible(u);
+      row.classList.toggle("owned", owned);
+      row.classList.toggle("locked", !visible);
+      row.classList.toggle("affordable", !owned && visible && state.intel >= u.cost);
+      if (!owned && visible) availCount++;
+      document.getElementById("upcost_" + u.id).textContent = owned ? "Active" : `${fmt(u.cost)} intel`;
+    });
+    document.getElementById("upAvailCount").textContent = availCount ? `(${availCount})` : "";
+
+    let achUnlocked = 0;
+    ACHIEVEMENT_DEFS.forEach(a => {
+      const on = !!state.achievements[a.id];
+      if (on) achUnlocked++;
+      document.getElementById("ach_" + a.id).classList.toggle("unlocked", on);
+    });
+    document.getElementById("achCount").textContent = `(${achUnlocked}/${ACHIEVEMENT_DEFS.length})`;
+
+    const gain = prestigeGain();
+    document.getElementById("prestigeGainPreview").textContent = `+${gain} RP`;
+    document.getElementById("prestigeNext").textContent = fmt(nextRpThreshold());
+    document.getElementById("prestigeBtn").disabled = state.intel < 1e6;
+
+    const runMin = Math.floor((state.gameClock - state.runStart) / 60);
+    document.getElementById("lifeStats").textContent =
+      `All-time intel: ${fmt(state.stats.allTimeIntel)} · Reports filed: ${state.stats.reports} · Run time: ${runMin}m`;
+  }
+
+  // Tabs
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.onclick = () => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".tab-body").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.add("active");
+    };
+  });
+  // Buy quantity
+  document.querySelectorAll(".qty-btn").forEach(btn => {
+    btn.onclick = () => {
+      state.buyQty = btn.dataset.qty;
+      document.querySelectorAll(".qty-btn").forEach(b => b.classList.toggle("active", b === btn));
+      dirty = true;
+    };
+  });
+
+  // ============================================================
+  // GAME LOOP
+  // ============================================================
+  let lastTs = performance.now();
+  let renderAcc = 0;
+  let achAcc = 0;
+  function loop(ts){
+    const dtMs = Math.min(ts - lastTs, 250);
+    lastTs = ts;
+    const dt = dtMs / 1000;
+    state.gameClock += dt;
+
+    const rate = totalRate();
+    if (rate > 0) {
+      gainIntel(rate * dt);
+      state.totalCatches += rate * dt * 0.15;
+    }
+
+    maybeLogCatch(ts);
+    if (state.gameClock > state.nextEventAt) triggerRandomEvent();
+
+    achAcc += dt;
+    if (achAcc > 1) { achAcc = 0; checkAchievements(); }
+
+    map.step(dt);
+    map.draw(ts / 1000);
+
+    renderAcc += dtMs;
+    if (dirty || renderAcc > 120) {
+      renderAcc = 0;
+      dirty = false;
+      renderAll();
+    }
+    requestAnimationFrame(loop);
+  }
+
+  // ============================================================
+  // INIT
+  // ============================================================
+  buildAll();
+  document.getElementById("prestigeBtn").onclick = doPrestige;
+  pushLog("Deception network initialized. Click the map to review logs and bank your first Intel.");
+  map.resize();
+  renderAll();
+  requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
